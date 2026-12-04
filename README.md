@@ -1,10 +1,18 @@
-# gareev.de App MCP Server
+# Gareev Work MCP Server
 
 [![NPM Version](https://img.shields.io/npm/v/@gareev/gareev-app-mcp)](https://www.npmjs.com/package/@gareev/gareev-app-mcp)
 [![Node.js CI](https://github.com/gareevart/gareev-app-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/gareevart/gareev-app-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 > **AI-powered tools for Supabase Upload App management** - Blog posts, newsletters, subscribers, and more through natural language commands.
+
+## Hosted MCP on gareev.work
+
+Use **`https://gareev.work/mcp`** in a client that supports Streamable HTTP with a Bearer token. A local Node process is not required in hosted mode.
+
+Sign in to Gareev as an administrator and create an API key named exactly **Gareev MCP** under **Profile → API keys**. Put the key in your client's local secret store and send it as `Authorization: Bearer <key>`. Never paste it in chat or commit it.
+
+The hosted tools can read administrative data and create unpublished drafts. They cannot publish posts or send mail. [Hosted setup and Codex example](https://github.com/gareevart/supabase-upload-app/blob/a6223a3e0f417b22ce26d4c194119eb95591c95d/docs/gareev-mcp.md). The local stdio setup below remains available.
 
 ## 🚀 Quick Start
 
