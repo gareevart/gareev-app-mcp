@@ -1,10 +1,11 @@
 {
-  "name": "@gareevart/gareev-app-mcp",
-  "version": "2.0.12",
-  "description": "MCP server for Supabase upload app management - provides tools for blog posts, broadcasts, subscribers, and more",
+  "name": "@gareev/gareev-app-mcp",
+  "version": "2.1.0",
+  "description": "Gareev MCP for the hosted gareev.work service and existing local Supabase tools",
   "type": "module",
   "main": "build/index.js",
   "bin": {
+    "gareev-app-mcp": "build/index.js",
     "supabase-app-mcp": "build/index.js"
   },
   "files": [
@@ -31,16 +32,20 @@
     "build": "tsc && node -e \"require('fs').chmodSync('build/index.js', '755')\"",
     "dev": "tsc --watch",
     "start": "node build/index.js",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test": "npm run build && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@supabase/supabase-js": "^2.49.4",
     "axios": "^1.6.0",
-    "zod": "^3.22.0"
+    "zod": "4.1.11"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "typescript": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

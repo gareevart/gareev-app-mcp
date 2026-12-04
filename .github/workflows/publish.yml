@@ -1,119 +1,75 @@
-name: Publish to NPM
+name: Publish to npm
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths: ['.release/npm-version']
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to publish (e.g., patch, minor, major)'
-        required: true
-        default: 'patch'
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
+
+permissions: {}
+concurrency:
+  group: gareev-npm-release
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  pack:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      packages: write
-      id-token: write
-    
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tarball: ${{ steps.release.outputs.tarball }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fetch-depth: 0
-        
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '18'
-          registry-url: 'https://registry.npmjs.org'
-          
-      - name: Install dependencies
-        run: npm ci
-        
-      - name: Build project
-        run: npm run build
-        
-      - name: Run tests (if any)
-        run: npm test --if-present
-        
-      - name: Clear npm auth (OIDC only)
+          node-version: '24'
+      - name: Install and test
         run: |
-          npm config delete //registry.npmjs.org/:_authToken || true
-          rm -f ~/.npmrc
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: Package the reviewed release
+        id: release
+        run: |
+          version="$(cat .release/npm-version)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(node -p 'require("./package.json").version')" = "$version"
+          test "$(node -p 'require("./package.json").name')" = '@gareev/gareev-app-mcp'
+          filename="gareev-gareev-app-mcp-$version.tgz"
+          npm pack --ignore-scripts
+          test -f "$filename"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tarball=$filename" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: npm-package
+          path: ${{ steps.release.outputs.tarball }}
+          if-no-files-found: error
+
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: npm-package
+      - name: Publish with npm Trusted Publishing
         env:
-          NODE_AUTH_TOKEN: ""
-          NPM_TOKEN: ""
-
-      - name: Bump version (manual trigger only)
-        if: github.event_name == 'workflow_dispatch'
+          PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
+          TARBALL: ${{ needs.pack.outputs.tarball }}
         run: |
-          # Configure git
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-
-          # Ensure version is based on latest tag to avoid duplicates
-          git fetch --tags
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-          LATEST_VERSION=${LATEST_TAG#v}
-          CURRENT_VERSION=$(node -p "require('./package.json').version")
-          if [ "$CURRENT_VERSION" != "$LATEST_VERSION" ]; then
-            npm version "$LATEST_VERSION" --no-git-tag-version
+          test -f "$TARBALL"
+          npm --version
+          if npm view "@gareev/gareev-app-mcp@$PACKAGE_VERSION" version --registry https://registry.npmjs.org 2>/dev/null | grep -Fxq "$PACKAGE_VERSION"; then
+            echo "Version is already on npm; nothing to publish."
+            exit 0
           fi
-
-          # Use --no-git-tag-version to avoid git operations during npm version
-          NEW_VERSION=$(npm version ${{ github.event.inputs.version }} --no-git-tag-version)
-          echo "New version: $NEW_VERSION"
-          
-          # Manually commit and tag
-          git add package.json package-lock.json
-          git commit -m "Bump version to $NEW_VERSION"
-          git tag "$NEW_VERSION"
-          
-          # Push changes and tags
-          git push origin main
-          git push origin --tags
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        
-      - name: Publish to NPM
-        run: |
-          echo "Publishing to NPM..."
-          npm publish --access public --provenance
-          
-      - name: Get package version
-        if: github.event_name == 'workflow_dispatch'
-        id: package-version
-        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
-        
-      - name: Create GitHub Release (manual trigger only)
-        if: github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: v${{ steps.package-version.outputs.version }}
-          name: Release v${{ steps.package-version.outputs.version }}
-          body: |
-            ## Changes
-            - Automated release
-            
-            ## Installation
-            ```bash
-            npm install -g @gareevart/gareev-mcp-server
-            ```
-            
-            Or use the one-line installer:
-            ```bash
-            curl -fsSL https://raw.githubusercontent.com/gareevart/gareev-mcp-server/main/install.sh | bash
-            ```
-          draft: false
-          prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          npm publish "./$TARBALL" --registry https://registry.npmjs.org --access public --provenance --ignore-scripts
