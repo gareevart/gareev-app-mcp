@@ -1,3 +1,9 @@
+## 2.1.0
+
+- Connect the stdio package to the hosted Gareev MCP without Supabase keys.
+- Keep local stdio configurations and the existing executable working.
+- Publish under the existing npm name, @gareev/gareev-app-mcp.
+
 # Changelog
 
 All notable changes to this project will be documented in this file.
